@@ -1,5 +1,5 @@
 import { createClient } from "@supabase/supabase-js";
-
+import { startStkPush } from "../../lib/mpesa";
 // This client uses the secret key. It only ever runs on the server.
 function adminClient() {
   return createClient(
@@ -110,5 +110,36 @@ export async function POST(request) {
     return fail("Could not save your order. Please try again.", 500);
   }
 
-  return Response.json({ orderId: order.id, total: total });
+   // Ask the customer's phone to pay
+  let payment;
+  try {
+    payment = await startStkPush({
+      phone: phone,
+      amount: total,
+      orderId: order.id,
+    });
+  } catch (error) {
+    console.error("M-Pesa could not start the payment:", error.message);
+    await supabase
+      .from("orders")
+      .update({ status: "failed" })
+      .eq("id", order.id);
+    return fail(
+      "We could not start the M-Pesa payment. Please try again in a moment.",
+      502
+    );
+  }
+
+  // Save Safaricom's reference, so the callback can find this order later
+  await supabase
+    .from("orders")
+    .update({ mpesa_checkout_request_id: payment.checkoutRequestId })
+    .eq("id", order.id);
+
+  return Response.json({
+    orderId: order.id,
+    total: total,
+    checkoutRequestId: payment.checkoutRequestId,
+    message: payment.customerMessage,
+  });
 }
