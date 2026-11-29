@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useCart } from "./CartProvider";
 
 export default function CartDrawer({ open, onClose }) {
@@ -10,11 +10,55 @@ export default function CartDrawer({ open, onClose }) {
   const [phone, setPhone] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
-  const [done, setDone] = useState(null);
+
+  // After placing an order: { orderId, total, ref, status, receipt, timedOut }
+  const [order, setOrder] = useState(null);
+
+  // While the payment is pending, ask the server every 3 seconds
+  useEffect(() => {
+    if (!order || order.status !== "pending" || order.timedOut) return;
+
+    let stopped = false;
+    const startedAt = Date.now();
+
+    async function check() {
+      try {
+        const response = await fetch(
+          "/api/order-status?ref=" + encodeURIComponent(order.ref),
+          { cache: "no-store" }
+        );
+        if (!response.ok) return;
+        const result = await response.json();
+        if (stopped || result.status === "pending") return;
+
+        if (result.status === "paid") clearCart();
+        setOrder((current) => ({
+          ...current,
+          status: result.status,
+          receipt: result.receipt,
+        }));
+      } catch (err) {
+        // a short network problem: we simply ask again in 3 seconds
+      }
+    }
+
+    const timer = setInterval(() => {
+      if (Date.now() - startedAt > 120000) {
+        setOrder((current) => ({ ...current, timedOut: true }));
+        return;
+      }
+      check();
+    }, 3000);
+
+    return () => {
+      stopped = true;
+      clearInterval(timer);
+    };
+  }, [order?.ref, order?.status, order?.timedOut]);
 
   function handleClose() {
-    setDone(null);
     setError("");
+    if (order && order.status !== "pending") setOrder(null);
     onClose();
   }
 
@@ -38,8 +82,14 @@ export default function CartDrawer({ open, onClose }) {
       if (!response.ok) {
         setError(result.error || "Something went wrong. Please try again.");
       } else {
-        setDone(result);
-        clearCart();
+        setOrder({
+          orderId: result.orderId,
+          total: result.total,
+          ref: result.checkoutRequestId,
+          status: "pending",
+          receipt: null,
+          timedOut: false,
+        });
       }
     } catch (err) {
       setError("Could not reach the shop. Check your internet and try again.");
@@ -50,6 +100,8 @@ export default function CartDrawer({ open, onClose }) {
 
   const inputClass =
     "w-full rounded-lg border border-silver-veil bg-bone px-3 py-2 text-sm outline-none focus:border-vault-ink";
+  const buttonClass =
+    "mt-6 inline-flex items-center gap-3 rounded-lg border border-vault-ink px-4 py-2 font-mono text-xs uppercase";
 
   return (
     <>
@@ -82,17 +134,88 @@ export default function CartDrawer({ open, onClose }) {
         </div>
 
         <div className="flex-1 overflow-y-auto px-6">
-          {done ? (
+          {order ? (
             <div className="py-10">
-              <h3 className="font-display text-3xl tracking-[-0.03em]">
-                Order received
-              </h3>
-              <p className="mt-4 font-mono text-sm">Order number: {done.orderId}</p>
-              <p className="mt-1 font-mono text-sm">Total: KSh {done.total}</p>
-              <p className="mt-4 text-sm text-silver-veil">
-                Your order is saved. Payment with M-Pesa is connected in the
-                next steps.
-              </p>
+              {order.status === "pending" && !order.timedOut && (
+                <>
+                  <h3 className="font-display text-3xl tracking-[-0.03em]">
+                    Check your phone
+                  </h3>
+                  <p className="mt-4 text-sm">
+                    Enter your M-Pesa PIN to pay KSh {order.total}. This page
+                    updates by itself when the payment arrives.
+                  </p>
+                  <p className="mt-4 font-mono text-xs text-silver-veil">
+                    Order number: {order.orderId}
+                  </p>
+                </>
+              )}
+
+              {order.status === "pending" && order.timedOut && (
+                <>
+                  <h3 className="font-display text-3xl tracking-[-0.03em]">
+                    Still waiting
+                  </h3>
+                  <p className="mt-4 text-sm">
+                    We have not received your payment yet. If M-Pesa took the
+                    money, please contact the shop and quote order number{" "}
+                    {order.orderId}.
+                  </p>
+                  <button
+                    onClick={() =>
+                      setOrder((current) => ({ ...current, timedOut: false }))
+                    }
+                    className={buttonClass}
+                  >
+                    Keep waiting
+                  </button>
+                  <button
+                    onClick={() => setOrder(null)}
+                    className="mt-4 block font-mono text-xs uppercase text-silver-veil"
+                  >
+                    Start again
+                  </button>
+                </>
+              )}
+
+              {order.status === "paid" && (
+                <>
+                  <h3 className="font-display text-3xl tracking-[-0.03em]">
+                    Payment received
+                  </h3>
+                  <p className="mt-4 text-sm">Thank you for your order.</p>
+                  <p className="mt-4 font-mono text-xs">
+                    Order number: {order.orderId}
+                  </p>
+                  {order.receipt && (
+                    <p className="mt-1 font-mono text-xs">
+                      M-Pesa receipt: {order.receipt}
+                    </p>
+                  )}
+                  <button onClick={handleClose} className={buttonClass}>
+                    Close
+                    <span className="blue-mark" />
+                  </button>
+                </>
+              )}
+
+              {(order.status === "failed" || order.status === "cancelled") && (
+                <>
+                  <h3 className="font-display text-3xl tracking-[-0.03em]">
+                    {order.status === "cancelled"
+                      ? "Payment cancelled"
+                      : "Payment failed"}
+                  </h3>
+                  <p className="mt-4 text-sm">
+                    No money was taken. Your cart is still here, so you can try
+                    again.
+                  </p>
+                  <button onClick={() => setOrder(null)} className={buttonClass}>
+                    Try again
+                    <span className="blue-mark" />
+                  </button>
+                </>
+              )}
             </div>
           ) : items.length === 0 ? (
             <p className="py-10 font-mono text-sm text-silver-veil">
@@ -149,7 +272,7 @@ export default function CartDrawer({ open, onClose }) {
           )}
         </div>
 
-        {!done && items.length > 0 && (
+        {!order && items.length > 0 && (
           <form
             onSubmit={placeOrder}
             className="border-t border-silver-veil/40 px-6 py-5"
@@ -184,11 +307,11 @@ export default function CartDrawer({ open, onClose }) {
               disabled={busy}
               className="mt-4 inline-flex w-full items-center justify-between rounded-lg bg-vault-ink px-4 py-3 text-sm uppercase tracking-wide text-bone"
             >
-              {busy ? "Placing order..." : "Place order"}
+              {busy ? "Sending request..." : "Pay with M-Pesa"}
               <span className="blue-mark" />
             </button>
             <p className="mt-2 font-mono text-xs text-silver-veil">
-              Payment is connected in a later step.
+              You will get an M-Pesa prompt on this number.
             </p>
 
             <button

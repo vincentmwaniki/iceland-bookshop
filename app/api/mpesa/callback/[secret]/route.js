@@ -91,7 +91,10 @@ export async function POST(request, { params }) {
 
     await supabase
       .from("orders")
-      .update({ status: status })
+            .update({
+        status: status,
+        mpesa_result: callback.ResultCode + ": " + (callback.ResultDesc || ""),
+      })
       .eq("id", order.id)
       .eq("status", "pending");
   }
