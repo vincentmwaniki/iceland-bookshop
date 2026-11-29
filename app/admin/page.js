@@ -3,6 +3,7 @@
 import { useEffect, useState } from "react";
 import { supabase } from "../lib/supabase";
 import ProductManager from "../components/ProductManager";
+import OrdersManager from "../components/OrdersManager";
 export default function AdminPage() {
   const [session, setSession] = useState(null);
   const [checking, setChecking] = useState(true);
@@ -127,6 +128,9 @@ export default function AdminPage() {
 
         <div className="mt-10">
           <ProductManager />
+        </div>
+                <div className="mt-16">
+          <OrdersManager />
         </div>
       </div>
     </main>
