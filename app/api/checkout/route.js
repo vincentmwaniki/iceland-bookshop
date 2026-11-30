@@ -60,6 +60,40 @@ export async function POST(request) {
   }
 
   const supabase = adminClient();
+  
+  // Limits against misuse: too many orders from one phone or connection
+  const clientIp =
+    (request.headers.get("x-forwarded-for") || "").split(",")[0].trim() ||
+    null;
+  const since = new Date(Date.now() - 10 * 60 * 1000).toISOString();
+
+  const { count: phoneCount } = await supabase
+    .from("orders")
+    .select("id", { count: "exact", head: true })
+    .eq("phone", phone)
+    .gte("created_at", since);
+
+  if ((phoneCount || 0) >= 4) {
+    return fail(
+      "Too many attempts for this number. Please wait 10 minutes and try again.",
+      429
+    );
+  }
+
+  if (clientIp) {
+    const { count: ipCount } = await supabase
+      .from("orders")
+      .select("id", { count: "exact", head: true })
+      .eq("client_ip", clientIp)
+      .gte("created_at", since);
+
+    if ((ipCount || 0) >= 20) {
+      return fail(
+        "Too many orders from this connection. Please wait 10 minutes and try again.",
+        429
+      );
+    }
+  }
 
   // Read the real prices from the database. We never trust prices from the browser.
   const { data: products, error: productsError } = await supabase
@@ -92,7 +126,12 @@ export async function POST(request) {
 
   const { data: order, error: orderError } = await supabase
     .from("orders")
-    .insert({ customer_name: name, phone: phone, total: total })
+        .insert({
+      customer_name: name,
+      phone: phone,
+      total: total,
+      client_ip: clientIp,
+    })
     .select()
     .single();
 
