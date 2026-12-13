@@ -5,7 +5,7 @@ export default function Book({ product }) {
 
   return (
     <div
-      className="relative w-28 shrink-0 overflow-hidden rounded-t-sm"
+      className="book relative w-28 shrink-0 overflow-hidden rounded-t-sm"
       style={{
         height: product.height,
         backgroundColor: product.tone,

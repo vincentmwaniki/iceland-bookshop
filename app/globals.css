@@ -37,3 +37,103 @@ body {
   height: 8px;
   background: linear-gradient(90deg, #1c53bd, #53adfe);
 }
+
+/* Books on the shelf: lift and tilt when the mouse is over them */
+.book {
+  transform-origin: bottom center;
+  transition: transform 300ms ease;
+}
+
+.book:hover {
+  transform: translateY(-12px) rotate(-3deg);
+  z-index: 2;
+}
+
+/* Visitors who prefer less motion get no movement at all */
+@media (prefers-reduced-motion: reduce) {
+  .book,
+  .book:hover {
+    transition: none;
+    transform: none;
+  }
+}
+
+/* First-page scene: floating books and drifting pages */
+@keyframes floaty {
+  0%,
+  100% {
+    transform: translateY(0) rotate(var(--tilt, 0deg));
+  }
+  50% {
+    transform: translateY(-18px) rotate(calc(var(--tilt, 0deg) + 6deg));
+  }
+}
+
+@keyframes drift {
+  0% {
+    transform: translate3d(0, -20px, 0) rotate(0deg);
+    opacity: 0;
+  }
+  10% {
+    opacity: 0.8;
+  }
+  100% {
+    transform: translate3d(-80px, 760px, 0) rotate(260deg);
+    opacity: 0;
+  }
+}
+
+@keyframes glow {
+  0%,
+  100% {
+    opacity: 0.85;
+  }
+  50% {
+    opacity: 1;
+  }
+}
+
+.float-book {
+  position: absolute;
+  border-radius: 3px;
+  animation: floaty 7s ease-in-out infinite;
+}
+
+.page-drift {
+  position: absolute;
+  top: 0;
+  width: 14px;
+  height: 18px;
+  border-radius: 2px 8px 2px 8px;
+  background: #fff1d0;
+  opacity: 0;
+  animation: drift 14s linear infinite;
+}
+
+.sun-glow {
+  animation: glow 6s ease-in-out infinite;
+}
+
+/* Visitors who prefer less motion get a still picture */
+@media (prefers-reduced-motion: reduce) {
+  .float-book,
+  .page-drift,
+  .sun-glow {
+    animation: none;
+  }
+  .page-drift {
+    display: none;
+  }
+}
+
+/* Tabs scroll smoothly, leaving room under the sticky top bar */
+html {
+  scroll-behavior: smooth;
+  scroll-padding-top: 24px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html {
+    scroll-behavior: auto;
+  }
+}

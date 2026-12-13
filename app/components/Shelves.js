@@ -1,23 +1,71 @@
 import { supabase } from "../lib/supabase";
-import Book from "./Book";
+import ShelfBook from "./ShelfBook";
 import AddButton from "./AddButton";
 
-// The dark wooden back and sides of the shelf
-const backPanel = {
-  background:
-    "repeating-linear-gradient(90deg, rgba(0,0,0,0.10) 0px, rgba(0,0,0,0.10) 2px, transparent 2px, transparent 9px), linear-gradient(#4a3020, #2e1d12)",
-  borderTop: "14px solid #6b4423",
-  borderLeft: "14px solid #6b4423",
-  borderRight: "14px solid #6b4423",
+// A clean floating shelf, like in the BOOKS design
+const board = {
+  height: 16,
+  margin: "0 -12px",
+  borderRadius: 4,
+  background: "linear-gradient(#f1e9da, #d9ccb4)",
+  boxShadow: "0 18px 22px -10px rgba(60,45,20,0.35)",
 };
 
-// The wooden board the books stand on
-const board = {
-  height: 22,
-  background: "linear-gradient(#c58b4e, #9a6633 55%, #7a4f26)",
-  borderTop: "2px solid #dba66b",
-  boxShadow: "0 12px 16px -6px rgba(0,0,0,0.6)",
-};
+// Cuts a list into rows, for example 5 books per row
+function chunk(list, size) {
+  const rows = [];
+  for (let i = 0; i < list.length; i += size) {
+    rows.push(list.slice(i, i + size));
+  }
+  return rows;
+}
+
+function Rows({ items, perRow }) {
+  const gridClass =
+    perRow === 5 ? "grid grid-cols-5 gap-4 px-2" : "grid grid-cols-3 gap-3 px-2";
+
+  return chunk(items, perRow).map((row, rowIndex) => (
+    <div key={rowIndex} className="mb-14">
+      {/* the books standing on the shelf */}
+      <div className={gridClass + " items-end pt-10"}>
+        {row.map((product) => (
+          <ShelfBook key={product.id} product={product} />
+        ))}
+      </div>
+      <div style={board} />
+
+      {/* name, price and Add under each book */}
+      <div className={gridClass + " pt-6"}>
+        {row.map((product) => (
+          <div key={product.id} className="mx-auto w-full max-w-[150px]">
+            <p
+              className="text-sm leading-snug"
+              style={{ color: "#2b2144" }}
+            >
+              {product.name}
+            </p>
+            <p
+              className="mt-1 font-mono text-sm"
+              style={{ color: "#8f6420" }}
+            >
+              KSh {product.price}
+            </p>
+            {product.in_stock ? (
+              <AddButton product={product} />
+            ) : (
+              <p
+                className="mt-3 font-mono text-xs uppercase"
+                style={{ color: "#8a7a6a" }}
+              >
+                Out of stock
+              </p>
+            )}
+          </div>
+        ))}
+      </div>
+    </div>
+  ));
+}
 
 export default async function Shelves() {
   const { data: categories, error: categoriesError } = await supabase
@@ -34,7 +82,7 @@ export default async function Shelves() {
   if (categoriesError || productsError || !categories || !products) {
     return (
       <div id="shelves" className="mx-auto max-w-[1280px] px-6 py-24">
-        <p className="font-mono text-sm text-silver-veil">
+        <p className="font-mono text-sm" style={{ color: "#8a7a6a" }}>
           The shelves could not be loaded. Please refresh the page.
         </p>
       </div>
@@ -44,56 +92,49 @@ export default async function Shelves() {
   return (
     <div id="shelves">
       {categories.map((category, index) => {
-        const isDark = index % 2 === 1;
         const items = products.filter((p) => p.category === category.slug);
 
         return (
           <section
             key={category.slug}
-            className={
-              isDark ? "bg-vault-ink text-bone" : "bg-ash-mist text-vault-ink"
-            }
+            id={"category-" + category.slug}
+            className="scroll-mt-24"
+            style={{ background: index % 2 === 0 ? "#f7f1e8" : "#fbf6ee" }}
           >
-            <div className="mx-auto max-w-[1280px] px-6 py-16 md:py-20">
-              <p className="mb-3 font-mono text-sm uppercase tracking-wide text-silver-veil">
+            <div className="mx-auto max-w-[1000px] px-4 py-14 md:py-16">
+              <p
+                className="mb-2 font-mono text-sm uppercase tracking-wide"
+                style={{ color: "#8a7a6a" }}
+              >
                 Shelf {String(index + 1).padStart(2, "0")}
               </p>
-              <h2 className="mb-10 font-display text-4xl tracking-[-0.03em] md:text-5xl">
+              <h2
+                className="mb-8 font-display text-4xl tracking-[-0.03em] md:text-5xl"
+                style={{ color: "#2b2144" }}
+              >
                 {category.name}
               </h2>
 
-              <div className="overflow-x-auto pb-8">
-                <div className="min-w-max">
-                  {/* The wooden shelf with books standing on it */}
-                  <div style={backPanel}>
-                    <div className="flex min-h-[170px] items-end gap-4 px-6 pt-10">
-                      {items.length === 0 ? (
-                        <p className="pb-6 font-mono text-sm text-silver-veil">
-                          Nothing on this shelf yet.
-                        </p>
-                      ) : (
-                        items.map((product) => (
-                          <Book key={product.id} product={product} />
-                        ))
-                      )}
-                    </div>
-                    <div style={board} />
-                  </div>
-
-                  {/* Name, price and Add button under each book */}
-                  <div className="flex gap-4 pl-[38px] pt-5">
-                    {items.map((product) => (
-                      <div key={product.id} className="w-28 shrink-0">
-                        <p className="text-sm leading-snug">{product.name}</p>
-                        <p className="mt-1 font-mono text-sm text-silver-veil">
-                          KSh {product.price}
-                        </p>
-                        <AddButton product={product} isDark={isDark} />
-                      </div>
-                    ))}
-                  </div>
+              {items.length === 0 ? (
+                <div className="mb-10">
+                  <p
+                    className="pb-6 pt-10 font-mono text-sm"
+                    style={{ color: "#8a7a6a" }}
+                  >
+                    Nothing on this shelf yet.
+                  </p>
+                  <div style={board} />
                 </div>
-              </div>
+              ) : (
+                <>
+                  <div className="hidden md:block">
+                    <Rows items={items} perRow={5} />
+                  </div>
+                  <div className="md:hidden">
+                    <Rows items={items} perRow={3} />
+                  </div>
+                </>
+              )}
             </div>
           </section>
         );
