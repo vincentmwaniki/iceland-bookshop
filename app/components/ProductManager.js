@@ -4,7 +4,7 @@ import { useEffect, useState } from "react";
 import { supabase } from "../lib/supabase";
 import AddProductForm from "./AddProductForm";
 import AddCategoryForm from "./AddCategoryForm";
-
+import { shrinkImage } from "../lib/shrinkImage";
 export default function ProductManager() {
   const [products, setProducts] = useState([]);
   const [categories, setCategories] = useState([]);
@@ -161,6 +161,13 @@ export default function ProductManager() {
 
     setMessage("");
     setUploadingId(product.id);
+    
+    // Make the picture smaller first (the helper file we just made)
+    try {
+      file = await shrinkImage(file);
+    } catch (e) {
+      // If shrinking fails, we simply upload the original picture
+    }
 
     // A new file name each time, so the shop never shows an old saved picture
     const extension =
