@@ -1,6 +1,7 @@
 import { supabase } from "../lib/supabase";
 import ShelfBook from "./ShelfBook";
 import AddButton from "./AddButton";
+import Reveal from "./Reveal";
 
 // A clean floating shelf, like in the BOOKS design
 const board = {
@@ -25,7 +26,7 @@ function Rows({ items, perRow }) {
     perRow === 5 ? "grid grid-cols-5 gap-4 px-2" : "grid grid-cols-3 gap-3 px-2";
 
   return chunk(items, perRow).map((row, rowIndex) => (
-    <div key={rowIndex} className="mb-14">
+    <Reveal key={rowIndex} className="mb-14">
       {/* the books standing on the shelf */}
       <div className={gridClass + " items-end pt-10"}>
         {row.map((product) => (
@@ -63,7 +64,7 @@ function Rows({ items, perRow }) {
           </div>
         ))}
       </div>
-    </div>
+    </Reveal>
   ));
 }
 
